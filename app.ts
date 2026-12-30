@@ -1,0 +1,16 @@
+import express from 'express';
+import cors from 'cors';
+import { emit } from './core/events.js';
+import { eventsManifest,isEventsEnabled } from './modules/events/manifest.js';
+import { eventsRouter } from './modules/events/index.js';
+import { notificationsRouter } from './modules/notifications/index.js';
+import { notificationsManifest } from './modules/notifications/manifest.js';
+import { communitiesRouter } from './modules/communities.js';
+export const app=express(); app.use(cors()); app.use(express.json());
+app.use('/api/communities',communitiesRouter);
+app.get('/api/health',(_req,res)=>res.json({status:'ok'}));
+app.get('/api/modules',(_req,res)=>res.json({modules:[notificationsManifest,...(isEventsEnabled()? [eventsManifest]:[])]}));
+if(isEventsEnabled()) app.use('/api/events',eventsRouter);
+app.use('/api/notifications',notificationsRouter);
+app.post('/api/memberships/:communityId/join',async(req,res)=>{const {userId,communityName}=req.body as {userId?:string;communityName?:string}; if(!userId)return res.status(400).json({error:'userId is required'}); await emit('membership.joined',{userId,communityId:req.params.communityId,communityName:communityName ?? req.params.communityId}); return res.status(201).json({joined:true,communityId:req.params.communityId});});
+app.use((error:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:error instanceof Error?error.message:'Internal server error'});});
